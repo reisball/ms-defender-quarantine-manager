@@ -12,11 +12,6 @@ The Automation Account’s **managed identity** connects to Exchange Online and 
 
 Set **Runbook start method** to `webhook` (default) or `rest`, then fill in the matching field:
 
-| Asset field | What to enter |
-|---|---|
-| HTTPS webhook URL (only needed when Webhook is selected) | Paste the complete HTTPS URL, including the token, for the webhook attached to the published runbook. [Create a webhook](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks). |
-| Published runbook name (only needed when Azure REST API is selected) | Enter the exact name of the published runbook in the Automation Account, not the PowerShell filename. |
-
 ### Required fields for both methods
 
 | Asset field | What to enter |
@@ -32,6 +27,8 @@ Set **Runbook start method** to `webhook` (default) or `rest`, then fill in the 
 
 | Asset field | What it controls |
 |---|---|
+| HTTPS webhook URL (only needed when Webhook is selected) | Paste the complete HTTPS URL, including the token, for the webhook attached to the published runbook. [Create a webhook](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks). |
+| Published runbook name (only needed when Azure REST API is selected) | Enter the exact name of the published runbook in the Automation Account, not the PowerShell filename. |
 | Connection: Exchange domain (blank = variable) | Enter the Exchange tenant domain (for example, `contoso.onmicrosoft.com`), or leave it blank if the Automation Account has an `ExchangeOrganization` variable. One is required. |
 | Email import: Maximum active messages (1-50; default 10) | Maximum unresolved messages tracked at once, not a limit on messages per poll. |
 | Email import: Completed-entry retention (whole days, 1-365) | Keeps completed tracking entries for 30 days by default. A message can be imported again if it reappears after its entry expires. |
