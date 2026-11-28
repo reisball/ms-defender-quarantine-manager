@@ -16,12 +16,14 @@ class Asset(BaseAsset):
     runbook_start_method: str | None = AssetField(
         description="Runbook start method", default="webhook", value_list=["webhook", "rest"], required=False
     )
-    runbook_name: str | None = AssetField(description="Published runbook name (Azure REST API)", default=None, required=False)
     webhook_url: str | None = AssetField(
-        description="HTTPS Webhook URL (with token)",
+        description="HTTPS webhook URL (only needed when Webhook is selected)",
         default=None,
         required=False,
         sensitive=True,
+    )
+    runbook_name: str | None = AssetField(
+        description="Published runbook name (only needed when Azure REST API is selected)", default=None, required=False
     )
     azure_subscription_id: str = AssetField(description="Subscription ID (Azure Automation Account)")
     azure_resource_group: str = AssetField(description="Resource Group Name (Azure Automation Account)")

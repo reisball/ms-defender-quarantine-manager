@@ -10,14 +10,17 @@ The Automation Account’s **managed identity** connects to Exchange Online and 
 
 ### Runbook start method
 
-- **Webhook (`webhook`, default):** Enter the full HTTPS webhook URL.
-- **Azure REST API (`rest`):** Enter the published runbook name; no webhook URL is required.
-
-### Required Fields
+Set **Runbook start method** to `webhook` (default) or `rest`, then fill in the matching field:
 
 | Asset field | What to enter |
 |---|---|
-| HTTPS Webhook URL (with token) — webhook only | Paste the complete HTTPS URL for the webhook attached to the published runbook. Copy it when you create the webhook; Azure displays it only once. [Create a webhook](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks). |
+| HTTPS webhook URL (only needed when Webhook is selected) | Paste the complete HTTPS URL, including the token, for the webhook attached to the published runbook. [Create a webhook](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks). |
+| Published runbook name (only needed when Azure REST API is selected) | Enter the exact name of the published runbook in the Automation Account, not the PowerShell filename. |
+
+### Required fields for both methods
+
+| Asset field | What to enter |
+|---|---|
 | Subscription ID (Azure Automation Account) | Find the subscription listed on the Automation Account’s Overview page. Open that subscription and copy its ID (a GUID), not its display name. |
 | Resource Group Name (Azure Automation Account) | Copy the resource group name shown on the Automation Account’s Overview page. Use the name, not the full resource ID. |
 | Automation Account Name | Copy the name of the Automation Account resource, not the name of the runbook inside it. |

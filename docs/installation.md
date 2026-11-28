@@ -67,7 +67,7 @@ Fill in the fields below, then run **Test Connectivity**. It verifies Azure job 
 
 #### Runbook start fields
 
-Select **Runbook start method**. For **Webhook** (the default), enter the **HTTPS Webhook URL (with token)**. For **Azure REST API**, enter the **Published runbook name (Azure REST API)** and leave the webhook URL blank.
+Select **Runbook start method**. For **Webhook** (the default), enter the **HTTPS webhook URL (only needed when Webhook is selected)**. For **Azure REST API**, enter the **Published runbook name (only needed when Azure REST API is selected)** and leave the webhook URL blank.
 
 #### Required asset fields (both methods)
 
