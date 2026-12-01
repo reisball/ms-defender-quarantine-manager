@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 244" role="img" aria-labelledby="title desc">
+  <title id="title">Protected Azure Automation job output</title>
+  <desc id="desc">The SOAR app starts a list or export job via HTTPS, sending only the public key. The runbook encrypts records and writes them with the wrapped key to Azure job output. The app reads the output via HTTPS and decrypts it with the private key.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#17508a"/>
+    </marker>
+  </defs>
+  <rect width="760" height="244" rx="14" fill="#f3f7fc"/>
+  <g fill="#fff" stroke="#a9bfd5">
+    <rect x="18" y="24" width="216" height="72" rx="10"/>
+    <rect x="526" y="24" width="216" height="72" rx="10"/>
+    <rect x="526" y="156" width="216" height="72" rx="10"/>
+    <rect x="18" y="156" width="216" height="72" rx="10"/>
+  </g>
+  <g fill="none" stroke="#17508a" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M240 66 H519"/>
+    <path d="M634 102 V149"/>
+    <path d="M520 197 H241"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#102940">
+    <g font-size="17" font-weight="650">
+      <text x="126" y="53">SOAR app</text>
+      <text x="634" y="53">Azure runbook</text>
+      <text x="634" y="185">Azure job output</text>
+      <text x="126" y="185">SOAR app</text>
+    </g>
+    <g font-size="14">
+      <text x="126" y="77">Creates per-job RSA keys</text>
+      <text x="634" y="77">Encrypts with AES-256-GCM</text>
+      <text x="380" y="48">HTTPS start: public key only</text>
+      <text x="520" y="130">Writes encrypted output</text>
+      <text x="634" y="209">Ciphertext + wrapped AES key</text>
+      <text x="380" y="179">HTTPS read: protected output</text>
+      <text x="126" y="209">Decrypts with private key</text>
+    </g>
+  </g>
+</svg>
