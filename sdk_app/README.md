@@ -4,26 +4,31 @@ When a recipient requests release of a quarantined email, this app imports the m
 
 ## Configure the asset
 
-Use Splunk SOAR 8.7 or later with Python 3.13. Publish the matching [Azure Automation runbook](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#5-publish-the-runbook-and-create-the-webhook) before configuring the asset.
+Use Splunk SOAR 8.7 or later with Python 3.13. Publish the [Azure Automation runbook](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#5-publish-the-runbook-and-configure-the-start-method) before configuring a new asset. When upgrading to app 1.1.1, you can keep runbook 1.1.0 with Webhook. Azure REST API requires runbook 1.1.1.
 
-The Automation Account’s **managed identity** connects to Exchange Online and needs [quarantine permissions](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#2-grant-exchange-permissions). The separate **Entra app registration** configured below only [reads Azure job status and output](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#3-create-an-azure-job-reader-role). The webhook starts the runbook.
+The Automation Account’s **managed identity** connects to Exchange Online and needs [quarantine permissions](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#2-grant-exchange-permissions). The separate **Entra app registration** configured below only [reads Azure job status and output](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#3-create-an-azure-job-reader-role). For REST start, the registration also needs job write permission.
 
-### Required Fields
+### Runbook start method
+
+Set **Runbook start method** to `webhook` (default) or `rest`, then fill in the matching field:
+
+### Required fields for both methods
 
 | Asset field | What to enter |
 |---|---|
-| HTTPS Webhook URL (with token) | Paste the complete HTTPS URL for the webhook attached to the published runbook. Copy it when you create the webhook; Azure displays it only once. [Create a webhook](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks). |
 | Subscription ID (Azure Automation Account) | Find the subscription listed on the Automation Account’s Overview page. Open that subscription and copy its ID (a GUID), not its display name. |
 | Resource Group Name (Azure Automation Account) | Copy the resource group name shown on the Automation Account’s Overview page. Use the name, not the full resource ID. |
-| Automation Account Name | Copy the name of the Automation Account resource, not the name of the runbook inside it. |
-| Directory (tenant) ID — Microsoft Entra app registration | Open the job-reader app in Microsoft Entra **App registrations** and copy **Directory (tenant) ID** from **Overview**. Use the GUID, not a domain name. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app). |
-| Application (client) ID — Microsoft Entra app registration | From the same app’s **Overview**, copy **Application (client) ID**, not **Object ID**. |
-| Client Secret Value — Microsoft Entra app registration | In that same app registration, open **Certificates & secrets** and copy the new secret’s **Value**, not its **Secret ID**. [Add a client secret](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials?tabs=client-secret). |
+| Account Name (Azure Automation Account) | Copy the name of the Automation Account resource, not the name of the runbook inside it. |
+| Directory / Tenant ID (Entra App registration) | Open the job-reader app in Microsoft Entra **App registrations** and copy **Directory (tenant) ID** from **Overview**. Use the GUID, not a domain name. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app). |
+| Application / Client ID (Entra App registration) | From the same app’s **Overview**, copy **Application (client) ID**, not **Object ID**. |
+| Client Secret Value (Entra App registration) | In that same app registration, open **Certificates & secrets** and copy the new secret’s **Value**, not its **Secret ID**. [Add a client secret](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials?tabs=client-secret). |
 
 ### Configuration Settings
 
 | Asset field | What it controls |
 |---|---|
+| HTTPS webhook URL (only needed when Webhook is selected) | Paste the complete HTTPS URL, including the token, for the webhook attached to the published runbook. [Create a webhook](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks). |
+| Published runbook name (only needed when Azure REST API is selected) | Enter the exact name of the published runbook in the Automation Account, not the PowerShell filename. |
 | Connection: Exchange domain (blank = variable) | Enter the Exchange tenant domain (for example, `contoso.onmicrosoft.com`), or leave it blank if the Automation Account has an `ExchangeOrganization` variable. One is required. |
 | Email import: Maximum active messages (1-50; default 10) | Maximum unresolved messages tracked at once, not a limit on messages per poll. |
 | Email import: Completed-entry retention (whole days, 1-365) | Keeps completed tracking entries for 30 days by default. A message can be imported again if it reappears after its entry expires. |

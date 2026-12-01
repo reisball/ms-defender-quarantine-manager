@@ -42,37 +42,45 @@ See also: [Create a custom Azure RBAC role](https://learn.microsoft.com/en-us/az
 
 ### 4. Register the Microsoft Entra app
 
-Create an app registration and a client secret. Assign the job-reader role to the app’s service principal **at the Automation Account scope**. The app registration reads jobs; the webhook starts them.
+Create an app registration and a client secret. Assign the job-reader role to the app’s service principal **at the Automation Account scope**. For REST start, also grant `Microsoft.Automation/automationAccounts/jobs/write` at the Automation Account scope.
 
 See also: [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app), [add a client secret](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials?tabs=client-secret), and [Security](security.md).
 
-### 5. Publish the runbook and create the webhook
+### 5. Publish the runbook and configure the start method
 
-Import and publish `ms-defender-quarantine-manager-runbook-<version>.ps1` using PowerShell 7.4 with `ExchangeOnlineManagement`. Create a webhook for the published runbook and save its full HTTPS URL securely. Azure displays it only once.
+Import and publish `ms-defender-quarantine-manager-runbook-<version>.ps1` using PowerShell 7.4 with `ExchangeOnlineManagement`.
+
+- **Webhook:** Create a webhook for the published runbook and save its full HTTPS URL securely. Azure displays it only once. In the asset select `webhook` (the default) and enter the URL.
+- **Azure REST API:** In the asset select `rest` and enter the published runbook name. Leave the webhook URL blank. Ensure the Entra application has job write and read permissions.
 
 Set the Exchange tenant domain either in the SOAR asset’s `exchange_organization` field or in the Automation Account’s `ExchangeOrganization` variable. If both are unset, the runbook cannot connect to Exchange.
 
 ### 6. Install the app in Splunk SOAR
 
-Install `ms-defender-quarantine-manager-<version>.tgz` from the same release as the runbook.
+Install `ms-defender-quarantine-manager-<version>.tgz`. For a new installation,
+use the runbook from the same release. When upgrading to app 1.1.1, you can keep
+runbook 1.1.0 if the asset uses Webhook. Azure REST API requires runbook 1.1.1.
 
-See also: [App and runbook version pairs](compatibility.md).
+See also: [Supported app and runbook version pairs](compatibility.md).
 
 ### 7. Create and test the SOAR asset
 
 Fill in the fields below, then run **Test Connectivity**. It verifies Azure job access and reads messages with release requests; it does not release mail.
 
-#### Required asset fields
+#### Runbook start fields
+
+Select **Runbook start method**. For **Webhook** (the default), enter the **HTTPS webhook URL (only needed when Webhook is selected)**. For **Azure REST API**, enter the **Published runbook name (only needed when Azure REST API is selected)** and leave the webhook URL blank.
+
+#### Required asset fields (both methods)
 
 | Field | What to enter |
 |---|---|
-| HTTPS Webhook URL (with token) | Full HTTPS webhook URL for the published runbook, including its token. HTTP and redirects are rejected. |
 | Subscription ID (Azure Automation Account) | Subscription ID of the Automation Account. |
 | Resource Group Name (Azure Automation Account) | Name of the resource group containing the Automation Account. |
-| Automation Account Name | Name of the Automation Account. |
-| Directory (tenant) ID — Microsoft Entra app registration | Entra directory (tenant) ID as a UUID, not a domain name. |
-| Application (client) ID — Microsoft Entra app registration | Application (client) ID of the Entra app registration from step 4. |
-| Client Secret Value — Microsoft Entra app registration | Client secret **value**, not the secret ID. |
+| Account Name (Azure Automation Account) | Name of the Automation Account. |
+| Directory / Tenant ID (Entra App registration) | Entra directory (tenant) ID as a UUID, not a domain name. |
+| Application / Client ID (Entra App registration) | Application (client) ID of the Entra app registration from step 4. |
+| Client Secret Value (Entra App registration) | Client secret **value**, not the secret ID. |
 
 #### Optional asset fields
 

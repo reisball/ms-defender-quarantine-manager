@@ -52,17 +52,6 @@ The Vault holds the original EML and all attachments, including inline parts and
 
 The SOAR `separate` layout creates and confirms the Request artifact before uploading mail or publishing the final Ready artifact. A manual retry that reuses the event must confirm the Request artifact again. The SOAR artifact layout does not apply to ES findings. Historical artifacts are not rewritten.
 
-### Updating an existing playbook
-
-A playbook built for the Ready/Request artifacts cannot consume the combined layout unchanged. Update it before activating the new app version:
-
-- Remove the readiness (`filter_1`) and Request-presence (`filter_2`) gates and connect Start to the first business block.
-- Map analyzers to the email artifact's `vaultId`.
-- Map Release/Deny to `container:data.quarantine_identity`, not to optional fields or per-artifact iteration.
-- Map prompt sender/recipient from the artifact and subject/identity from the event.
-
-The app does not edit or activate playbooks. See the [SAA example](../examples/MS_Quarantine_SAA_Example/README.md) for a complete consumer.
-
 ## Enterprise Security
 
 Use this section only when the asset targets **ES findings**. This path uploads the original EML and attachments to the SOAR Vault and submits a finding to ES after the uploads succeed. It does not use the SOAR event and email-artifact layout described above.

@@ -2,22 +2,25 @@
 
 [Back to README](../README.md)
 
-The SOAR app and the Azure runbook share one release version. Matching version labels alone do not prove compatibility, and any combination not listed here is **not verified**.
+## Supported version pairs
 
-## Version pair
+| SOAR app | Runbook start method | Azure runbook |
+|---|---|---|
+| 1.0.0 | Webhook | 1.0.0 |
+| 1.1.0 | Webhook | 1.1.0 |
+| 1.1.1 | Webhook (default) | 1.1.0 or 1.1.1 |
+| 1.1.1 | Azure REST API | 1.1.1 |
 
-| SOAR app | Required Azure runbook |
-|---|---|
-| 1.0.0 | 1.0.0 |
-| 1.1.0 | 1.1.0 |
+When upgrading the app from 1.1.0 to 1.1.1, you can keep the existing runbook and
+webhook URL if you continue to use Webhook. To switch to Azure REST API, publish
+runbook 1.1.1 before changing the asset's start method. Installing the app does
+not update the runbook in Azure.
 
-Use the matching runbook and app from the same build. The app installer does not update the runbook in Azure. Other pairings are not verified.
-
-**Test connectivity** warns if the installed app and the runbook report different
-release versions or if either version is unavailable. A warning does not change the
-connectivity result. Compare the separately reported runbook build ID with the
-`$RunbookBuildId` in the shipped runbook. Matching version labels are not proof
-that the builds match.
+**Test Connectivity** reports the app and runbook versions separately. It does
+not warn about the supported 1.1.1 app / 1.1.0 runbook pairing when using Webhook.
+Other version mismatches or unavailable version information produce a warning
+if the connectivity check succeeds. Compare the reported runbook build ID with
+`$RunbookBuildId` in the shipped runbook to identify the installed build.
 
 ## First installation
 
