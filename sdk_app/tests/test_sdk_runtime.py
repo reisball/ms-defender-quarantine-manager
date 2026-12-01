@@ -338,6 +338,47 @@ def test_connectivity_registered_summary_and_manifest(monkeypatch):
     )
 
 
+@pytest.mark.parametrize(
+    ("method", "runbook_version", "warning"),
+    [
+        (None, "1.1.0", None),
+        ("webhook", "1.1.0", None),
+        ("rest", "1.1.0", "Azure REST API requires runbook 1.1.1"),
+        ("rest", "1.1.1", None),
+        ("webhook", "1.1.1", None),
+        ("webhook", "1.0.0", "differs from runbook version"),
+        ("webhook", None, "version comparison unavailable"),
+    ],
+)
+def test_connectivity_version_warning_by_start_method(
+    monkeypatch, method, runbook_version, warning
+):
+    fixture_app = new_app()
+    azure = Mock()
+    azure.run_action.return_value = {"runbook_version": runbook_version}
+    register_connectivity(fixture_app, app_version="1.1.1", azure_factory=lambda _: azure)
+    config = dict(CONFIG)
+    if method is not None:
+        config["runbook_start_method"] = method
+    if method == "rest":
+        config["runbook_name"] = "published-runbook"
+    monkeypatch.setattr(fixture_app, "_raw_asset_config", config, raising=False)
+
+    manager = fixture_app.actions_manager
+    manager.action_identifier = "test_connectivity"
+    manager.handle_action({})
+    (result,) = manager.get_results()
+    assert result.get_status()
+    assert result.get_summary()["app_version"] == "1.1.1"
+    assert result.get_summary().get("runbook_version") == runbook_version
+    if warning is None:
+        assert "version_warning" not in result.get_summary()
+        assert result.get_message() == "Connectivity test passed."
+    else:
+        assert warning in result.get_summary()["version_warning"]
+        assert warning in result.get_message()
+
+
 @pytest.mark.parametrize("es", [False, True])
 @pytest.mark.parametrize("interrupted", [False, True])
 def test_registered_poll_http_and_process_restart(

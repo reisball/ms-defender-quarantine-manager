@@ -57,9 +57,11 @@ Set the Exchange tenant domain either in the SOAR asset’s `exchange_organizati
 
 ### 6. Install the app in Splunk SOAR
 
-Install `ms-defender-quarantine-manager-<version>.tgz` from the same release as the runbook.
+Install `ms-defender-quarantine-manager-<version>.tgz`. For a new installation,
+use the runbook from the same release. When upgrading to app 1.1.1, you can keep
+runbook 1.1.0 if the asset uses Webhook. Azure REST API requires runbook 1.1.1.
 
-See also: [App and runbook version pairs](compatibility.md).
+See also: [Supported app and runbook version pairs](compatibility.md).
 
 ### 7. Create and test the SOAR asset
 

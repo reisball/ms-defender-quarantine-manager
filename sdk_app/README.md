@@ -4,7 +4,7 @@ When a recipient requests release of a quarantined email, this app imports the m
 
 ## Configure the asset
 
-Use Splunk SOAR 8.7 or later with Python 3.13. Publish the matching [Azure Automation runbook](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#5-publish-the-runbook-and-configure-the-start-method) before configuring the asset.
+Use Splunk SOAR 8.7 or later with Python 3.13. Publish the [Azure Automation runbook](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#5-publish-the-runbook-and-configure-the-start-method) before configuring a new asset. When upgrading to app 1.1.1, you can keep runbook 1.1.0 with Webhook. Azure REST API requires runbook 1.1.1.
 
 The Automation Account’s **managed identity** connects to Exchange Online and needs [quarantine permissions](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#2-grant-exchange-permissions). The separate **Entra app registration** configured below only [reads Azure job status and output](https://github.com/reisball/ms-defender-quarantine-manager/blob/main/docs/installation.md#3-create-an-azure-job-reader-role). For REST start, the registration also needs job write permission.
 
