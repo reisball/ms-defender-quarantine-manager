@@ -10,6 +10,9 @@ The SOAR app and the Azure runbook share one release version. Matching version l
 |---|---|
 | 1.0.0 | 1.0.0 |
 | 1.1.0 | 1.1.0 |
+| 1.1.1 | 1.1.1 |
+
+The 1.1.1 source pair is checked by the release build and automated contract tests. Live SOAR-to-Azure validation of this exact pair is **not verified**.
 
 Use the matching runbook and app from the same build. The app installer does not update the runbook in Azure. Other pairings are not verified.
 

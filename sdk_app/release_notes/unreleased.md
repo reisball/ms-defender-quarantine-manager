@@ -1,6 +1,5 @@
 **Unreleased**
 
-* Refactored the app to use Splunk SOAR SDK 8.0.2.
-* Hardened release and deny confirmation, RBAC diagnostics, and Azure job output handling.
-* Updated CI for SDK packaging and Splunk’s SOAR checks.
-* Clarified the installation guide, asset configuration, and in-app documentation.
+* Choose Webhook or Azure REST API for each SOAR asset. Existing assets continue to use Webhook by default.
+* Clarified asset field labels and updated the installation and in-app help for both start methods.
+* The runbook accepts job parameters from the Azure Automation Jobs REST API as well as existing webhook requests.

@@ -57,6 +57,8 @@ The installed app also includes a quick start and troubleshooting guidance on it
 
 Use the issue tracker for bugs and questions. Include app/runbook and SOAR versions, sanitized errors and known Azure job IDs. Never attach credentials, webhook URLs or original quarantined mail. See [CONTRIBUTING.md](CONTRIBUTING.md) and, for vulnerabilities, [SECURITY.md](SECURITY.md).
 
+Thanks to Dragan, Nemanja, and Gabriel for their patience and for taking the time to test the app.
+
 ## License
 
 [Apache License 2.0](LICENSE). Third-party platforms and connectors retain their own licenses and service terms.
