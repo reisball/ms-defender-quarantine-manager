@@ -27,10 +27,10 @@ class Asset(BaseAsset):
     )
     azure_subscription_id: str = AssetField(description="Subscription ID (Azure Automation Account)")
     azure_resource_group: str = AssetField(description="Resource Group Name (Azure Automation Account)")
-    azure_automation_account: str = AssetField(description="Automation Account Name")
-    azure_tenant_id: str = AssetField(description="Directory (tenant) ID — Microsoft Entra app registration")
-    azure_client_id: str = AssetField(description="Application (client) ID — Microsoft Entra app registration")
-    azure_client_secret: str = AssetField(description="Client Secret Value — Microsoft Entra app registration", sensitive=True)
+    azure_automation_account: str = AssetField(description="Account Name (Azure Automation Account)")
+    azure_tenant_id: str = AssetField(description="Directory / Tenant ID (Entra App registration)")
+    azure_client_id: str = AssetField(description="Application / Client ID (Entra App registration)")
+    azure_client_secret: str = AssetField(description="Client Secret Value (Entra App registration)", sensitive=True)
     exchange_organization: str | None = AssetField(
         description="Connection: Exchange domain (blank = variable)",
         default=None,

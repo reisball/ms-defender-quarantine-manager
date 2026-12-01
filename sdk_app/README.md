@@ -18,10 +18,10 @@ Set **Runbook start method** to `webhook` (default) or `rest`, then fill in the 
 |---|---|
 | Subscription ID (Azure Automation Account) | Find the subscription listed on the Automation Account’s Overview page. Open that subscription and copy its ID (a GUID), not its display name. |
 | Resource Group Name (Azure Automation Account) | Copy the resource group name shown on the Automation Account’s Overview page. Use the name, not the full resource ID. |
-| Automation Account Name | Copy the name of the Automation Account resource, not the name of the runbook inside it. |
-| Directory (tenant) ID — Microsoft Entra app registration | Open the job-reader app in Microsoft Entra **App registrations** and copy **Directory (tenant) ID** from **Overview**. Use the GUID, not a domain name. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app). |
-| Application (client) ID — Microsoft Entra app registration | From the same app’s **Overview**, copy **Application (client) ID**, not **Object ID**. |
-| Client Secret Value — Microsoft Entra app registration | In that same app registration, open **Certificates & secrets** and copy the new secret’s **Value**, not its **Secret ID**. [Add a client secret](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials?tabs=client-secret). |
+| Account Name (Azure Automation Account) | Copy the name of the Automation Account resource, not the name of the runbook inside it. |
+| Directory / Tenant ID (Entra App registration) | Open the job-reader app in Microsoft Entra **App registrations** and copy **Directory (tenant) ID** from **Overview**. Use the GUID, not a domain name. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app). |
+| Application / Client ID (Entra App registration) | From the same app’s **Overview**, copy **Application (client) ID**, not **Object ID**. |
+| Client Secret Value (Entra App registration) | In that same app registration, open **Certificates & secrets** and copy the new secret’s **Value**, not its **Secret ID**. [Add a client secret](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials?tabs=client-secret). |
 
 ### Configuration Settings
 

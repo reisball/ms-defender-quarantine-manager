@@ -75,10 +75,10 @@ Select **Runbook start method**. For **Webhook** (the default), enter the **HTTP
 |---|---|
 | Subscription ID (Azure Automation Account) | Subscription ID of the Automation Account. |
 | Resource Group Name (Azure Automation Account) | Name of the resource group containing the Automation Account. |
-| Automation Account Name | Name of the Automation Account. |
-| Directory (tenant) ID — Microsoft Entra app registration | Entra directory (tenant) ID as a UUID, not a domain name. |
-| Application (client) ID — Microsoft Entra app registration | Application (client) ID of the Entra app registration from step 4. |
-| Client Secret Value — Microsoft Entra app registration | Client secret **value**, not the secret ID. |
+| Account Name (Azure Automation Account) | Name of the Automation Account. |
+| Directory / Tenant ID (Entra App registration) | Entra directory (tenant) ID as a UUID, not a domain name. |
+| Application / Client ID (Entra App registration) | Application (client) ID of the Entra app registration from step 4. |
+| Client Secret Value (Entra App registration) | Client secret **value**, not the secret ID. |
 
 #### Optional asset fields
 
