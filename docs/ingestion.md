@@ -22,6 +22,9 @@ ES setup is not required for this path. See [Enterprise Security](#enterprise-se
 For SOAR ingestion over an **RPC Automation Broker**, scheduled polling and
 **Poll Now** use the SDK's native SOAR event, artifact and Vault interfaces.
 Polling progress is saved in SOAR asset state, not on the broker's filesystem.
+Use RPC polling with a fresh asset. Do not switch an asset with import history
+between native SOAR and RPC broker execution: the two modes do not share
+checkpoints, so still-eligible messages could be imported again.
 WebSocket brokers and the linked ES ingestion target are not supported over a
 broker. The Azure Automation runbook and its permissions are unchanged.
 

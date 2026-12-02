@@ -109,6 +109,10 @@ class _RPCIntakeStateBackend:
         state = self.manager.load_state()
         if not isinstance(state, dict):
             raise AutomationError("SOAR could not load the intake checkpoint.")
+        # RPC writes this partition as a mapping. Do not let AssetState
+        # silently replace an unreadable checkpoint with a fresh ledger.
+        if "ingest" in state and not isinstance(state["ingest"], dict):
+            raise AutomationError("SOAR returned an unreadable intake checkpoint.")
         return state
 
     def save_state(self, state: dict) -> None:
@@ -285,8 +289,10 @@ class _RPCSDKIntake(SDKIntake):
     def save_container(self, container):
         container["asset_id"] = int(self.get_asset_id())
         container["label"] = self._asset_label
-        ok, _, container_id = self.manager.save_container(container)
-        return ok, "No successful container receipt.", container_id
+        ok, message, container_id = self.manager.save_container(container)
+        duplicate = isinstance(message, str) and "duplicate container found" in message.lower()
+        valid_id = type(container_id) is int and container_id > 0
+        return (ok or duplicate) and valid_id, "No successful container receipt.", container_id
 
     def save_artifact(self, artifact):
         ok, _, ids = self.manager.save_artifacts([artifact])

@@ -536,13 +536,15 @@ def test_unauthenticated_or_broker_style_runs_fail_before_intake(
     azure_factory.assert_not_called()
 
 
-@pytest.mark.parametrize("scenario", ["empty", "mail", "manual", "interrupted", "save_error"])
+@pytest.mark.parametrize("scenario", ["empty", "mail", "manual", "interrupted", "save_error", "corrupt", "duplicate"])
 def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, scenario):
     monkeypatch.setattr(polling, "is_onprem_broker_rpc_install", lambda: True)
     monkeypatch.setattr(asset_state, "is_onprem_broker_rpc_install", lambda: True)
     db = {"unrelated": {"retained": True}}
+    if scenario == "corrupt":
+        db["ingest"] = "unreadable"
     vault = Mock()
-    monkeypatch.setattr(polling, "_rpc_vault", lambda _: vault)
+    monkeypatch.setattr(polling.sdk_vault, "PhantomVaultPlatform", lambda _: vault, raising=False)
     payload = b"\x00\xff"
     eml = (
         b"From: sender@example.invalid\r\nTo: recipient@example.invalid\r\n"
@@ -584,7 +586,8 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
         return True, "", [99]
 
     vault.create_attachment.side_effect = ["eml-vault-id", "binary-vault-id"]
-    native_container = Mock(return_value=(True, "", 23))
+    receipt = (False, "Duplicate container found", 23) if scenario == "duplicate" else (True, "", 23)
+    native_container = Mock(return_value=receipt)
     native_artifact = Mock(side_effect=save_artifacts)
 
     def dispatch(params):
@@ -608,13 +611,21 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
     setup.soar.artifact.create.side_effect = AssertionError("SDK test store must not be used")
     setup.soar.vault.create_attachment.side_effect = AssertionError("SDK test store must not be used")
     setup.soar._get_es_finding_context.return_value = None
+    if scenario == "corrupt":
+        result = dispatch({})
+        assert not result.get_status()
+        assert "unreadable intake checkpoint" in result.get_message()
+        assert db["ingest"] == "unreadable"
+        setup.azure.run_action.assert_not_called()
+        native_container.assert_not_called()
+        return
     if scenario == "interrupted":
         with pytest.raises(KeyboardInterrupt):
             dispatch({})
     else:
         first = dispatch({"container_count": 1} if scenario == "manual" else {})
         assert first.get_status() is (scenario != "save_error"), first.get_message()
-        assert first.get_summary()["messages_published"] == int(scenario in {"mail", "manual"})
+        assert first.get_summary()["messages_published"] == int(scenario in {"mail", "manual", "duplicate"})
 
     assert db["unrelated"] == {"retained": True}
     if scenario == "empty":
