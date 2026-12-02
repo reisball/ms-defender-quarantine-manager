@@ -545,12 +545,21 @@ def test_unauthenticated_or_broker_style_runs_fail_before_intake(
         "artifact_multiple", "artifact_invalid",
     ],
 )
-def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, scenario):
-    monkeypatch.setattr(polling, "is_onprem_broker_rpc_install", lambda: True)
-    monkeypatch.setattr(asset_state, "is_onprem_broker_rpc_install", lambda: True)
+@pytest.mark.parametrize("rpc", [False, True], ids=["websocket", "rpc"])
+def test_broker_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, scenario, rpc):
+    monkeypatch.setattr(polling, "is_onprem_broker_install", lambda: True)
+    monkeypatch.setattr(polling, "is_onprem_broker_rpc_install", lambda: rpc)
+    monkeypatch.setattr(asset_state, "is_onprem_broker_rpc_install", lambda: rpc)
+    if not rpc:
+        monkeypatch.setattr(asset_state.encryption_helper, "encrypt", lambda plain, salt: "test:" + plain)
+        monkeypatch.setattr(asset_state.encryption_helper, "decrypt", lambda value, salt: value.removeprefix("test:"))
+
+    def read_ingest(state):
+        value = state["ingest"]
+        return value if rpc else json.loads(value.removeprefix("test:"))
     db = {"unrelated": {"retained": True}}
     if scenario == "corrupt":
-        db["ingest"] = "unreadable"
+        db["ingest"] = 123
     vault = Mock()
     monkeypatch.setattr(
         polling.sdk_vault, "PhantomVaultPlatform",
@@ -579,7 +588,7 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
     setup.azure.run_action.side_effect = azure_action
 
     def save_state(state):
-        records = state["ingest"][INGEST_STATE_KEY]["records"]
+        records = read_ingest(state)[INGEST_STATE_KEY]["records"]
         if scenario in {"save_error", "save_no_receipt"} and any(
             row["publication_started"] for row in records.values()
         ):
@@ -598,7 +607,7 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
         if scenario in failures:
             return failures[scenario]
         if artifact["run_automation"]:
-            (row,) = db["ingest"][INGEST_STATE_KEY]["records"].values()
+            (row,) = read_ingest(db)[INGEST_STATE_KEY]["records"].values()
             assert row["publication_started"] is True
             assert vault.create_attachment.call_count == 2
             assert vault.create_attachment.call_args.args == (23, payload, "001_fixture.bin")
@@ -643,7 +652,7 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
         result = dispatch({})
         assert not result.get_status()
         assert "unreadable intake checkpoint" in result.get_message()
-        assert db["ingest"] == "unreadable"
+        assert db["ingest"] == 123
         setup.azure.run_action.assert_not_called()
         native_container.assert_not_called()
         return
@@ -714,10 +723,8 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
     assert before == (native_artifact.call_count, vault.create_attachment.call_count)
 
 
-@pytest.mark.parametrize("mode", ["websocket", "rpc_es_action", "rpc_es_target"])
+@pytest.mark.parametrize("mode", ["es_action", "es_target"])
 def test_poll_rejects_unsupported_broker_modes(setup, monkeypatch, mode):
-    rpc = mode != "websocket"
-    monkeypatch.setattr(polling, "is_onprem_broker_rpc_install", lambda: rpc)
     monkeypatch.setattr(polling, "is_onprem_broker_install", lambda: True)
     setup.soar.client.headers = {"X-CSRFToken": "synthetic"}
     setup.soar.client.cookies = {"sessionid": "synthetic"}
@@ -727,18 +734,17 @@ def test_poll_rejects_unsupported_broker_modes(setup, monkeypatch, mode):
     monkeypatch.setattr(fixture_app, "_raw_asset_config", CONFIG, raising=False)
     manager = fixture_app.actions_manager
     monkeypatch.setattr(manager, "load_state", Mock())
-    if mode == "rpc_es_target":
-        monkeypatch.setattr(polling, "_rpc_vault", lambda _: Mock())
+    if mode == "es_target":
+        monkeypatch.setattr(polling, "_broker_vault", lambda _: Mock())
         setup.soar.get.return_value.json.return_value["configuration"]["ingest"].update(
             {"use_es_ingest": True, "es_security_domain": "test-domain"}
         )
-    explicit_es = mode == "rpc_es_action"
+    explicit_es = mode == "es_action"
     handler = manager.get_action("on_es_poll" if explicit_es else "on_poll")
     handler(polling.OnESPollParams() if explicit_es else OnPollParams(), soar=setup.soar)
     (result,) = manager.get_results()
     assert not result.get_status()
-    expected = "SOAR ingestion target only" if rpc else "native SOAR session authentication"
-    assert expected in result.get_message()
+    assert "SOAR ingestion target only" in result.get_message()
     manager.load_state.assert_not_called()
     setup.azure.run_action.assert_not_called()
 

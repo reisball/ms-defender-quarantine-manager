@@ -19,14 +19,13 @@ For each admitted message, the app:
 
 ES setup is not required for this path. See [Enterprise Security](#enterprise-security) for the separate findings path.
 
-For SOAR ingestion over an **RPC Automation Broker**, scheduled polling and
-**Poll Now** use the SDK's native SOAR event, artifact and Vault interfaces.
-Polling progress is saved in SOAR asset state, not on the broker's filesystem.
-Use RPC polling with a fresh asset. Do not switch an asset with import history
-between native SOAR and RPC broker execution: the two modes do not share
-checkpoints, so still-eligible messages could be imported again.
-WebSocket brokers and the linked ES ingestion target are not supported over a
-broker. The Azure Automation runbook and its permissions are unchanged.
+For SOAR ingestion over an **Automation Broker**, including the internal
+broker used by SOAR Cloud Automation Isolation, scheduled polling and
+**Poll Now** use SOAR's native event, artifact, Vault, and asset state interfaces.
+Do not switch assets with existing import history between native and broker
+execution: the two modes do not share checkpoints. Linked ES ingestion uses
+native SOAR execution. The Azure Automation runbook and its permissions are
+unchanged.
 
 Use **one ingesting asset per tenant**. Each asset has its own state, so two assets can import the same message. Changing an asset's tenant, organization or target while it has tracked messages is rejected. Do not delete app state to get around this.
 

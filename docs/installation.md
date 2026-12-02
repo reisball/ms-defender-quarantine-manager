@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- Splunk SOAR 8.7.0 or later with Python 3.13. Native execution supports SOAR and linked ES ingestion. RPC Automation Broker polling targets SOAR only; see [Ingestion](ingestion.md).
+- Splunk SOAR 8.7.0 or later with Python 3.13. Native execution supports SOAR and linked ES ingestion. Automation Broker polling targets SOAR only; see [Ingestion](ingestion.md).
 - An Azure Automation Account with a PowerShell 7.4 runtime environment and the `ExchangeOnlineManagement` module installed in that environment.
 - The Automation Account’s **system-assigned managed identity** runs the quarantine commands in Exchange Online.
 

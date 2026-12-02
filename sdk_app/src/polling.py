@@ -17,10 +17,7 @@ from soar_sdk.logging import getLogger
 from soar_sdk.meta.actions import ActionLock, ActionMeta
 from soar_sdk.params import OnESPollParams, OnPollParams
 from soar_sdk.shims.phantom import vault as sdk_vault
-from soar_sdk.shims.phantom.install_info import (
-    is_onprem_broker_install,
-    is_onprem_broker_rpc_install,
-)
+from soar_sdk.shims.phantom.install_info import is_onprem_broker_install, is_onprem_broker_rpc_install
 
 from .actions import _execution_lock, _map_error, build_azure
 from .ms_quarantine_for_splunk_soar_es_ingestion import NativeESClient
@@ -95,8 +92,8 @@ class _IntakeStateBackend:
         return _execution_lock("ingest", self.key, parent=Path(self.manager.get_state_dir()))
 
 
-class _RPCIntakeStateBackend:
-    """Use SDK ActionsManager's SOAR-backed RPC state, never broker-local files.
+class _BrokerIntakeStateBackend:
+    """Use SDK ActionsManager's asset state, never broker-local files.
 
     AssetState preserves other state partitions, but does not check the
     backend's native return value when saving.
@@ -109,9 +106,11 @@ class _RPCIntakeStateBackend:
         state = self.manager.load_state()
         if not isinstance(state, dict):
             raise AutomationError("SOAR could not load the intake checkpoint.")
-        # RPC writes this partition as a mapping. Do not let AssetState
-        # silently replace an unreadable checkpoint with a fresh ledger.
-        if "ingest" in state and not isinstance(state["ingest"], dict):
+        # The SDK stores a mapping or an encrypted string, depending on the runtime.
+        if "ingest" in state and not (
+            isinstance(state["ingest"], dict)
+            or (not is_onprem_broker_rpc_install() and isinstance(state["ingest"], str) and state["ingest"])
+        ):
             raise AutomationError("SOAR returned an unreadable intake checkpoint.")
         return state
 
@@ -268,7 +267,7 @@ class SDKIntake(NativeIngestionMixin, QuarantineMail):
     save_progress = staticmethod(logger.progress)
 
 
-class _RPCSDKIntake(SDKIntake):
+class _BrokerSDKIntake(SDKIntake):
     """Use the same native ingestion helpers as the SDK's on_poll decorator."""
 
     def __init__(self, *args, manager, vault, **kwargs):
@@ -304,7 +303,7 @@ class _RPCSDKIntake(SDKIntake):
         return bool(vault_id), {"vault_id": vault_id}
 
 
-def _rpc_vault(soar):
+def _broker_vault(soar):
     # The SDK's off-platform Vault fallback can return a synthetic ID.
     # Require its platform adapter in a broker action instead.
     adapter = getattr(sdk_vault, "PhantomVaultPlatform", None)
@@ -323,23 +322,23 @@ def _asset_id(soar: SOARClient) -> str:
 def register_polling(app: App, *, azure_factory=build_azure) -> None:
     def run(params, soar: SOARClient, asset: BaseAsset, *, es: bool) -> ActionResult:
         params_dict = params.model_dump()
-        rpc = is_onprem_broker_rpc_install()
-        if not rpc and (
-            is_onprem_broker_install() or not soar.client.headers.get("X-CSRFToken") or not soar.client.cookies.get("sessionid")
+        broker = is_onprem_broker_install()
+        if not broker and (
+            not soar.client.headers.get("X-CSRFToken") or not soar.client.cookies.get("sessionid")
         ):
-            raise ActionFailure("Intake requires native SOAR session authentication or an RPC Automation Broker.")
-        if rpc and es:
+            raise ActionFailure("Intake requires native SOAR session authentication or an Automation Broker.")
+        if broker and es:
             raise ActionFailure("Automation Broker polling supports the SOAR ingestion target only.")
         if soar._get_es_finding_context() is not None:
             raise ActionFailure("Direct ES ingestion does not support linked SOAR containers; use SOAR-proxied ES ingestion.")
         asset_id = _asset_id(soar)
         result = _PollResult(params_dict, es=es)
         manager = app.actions_manager
-        if rpc:
-            state = AssetState(_RPCIntakeStateBackend(manager), "ingest", asset_id)
-            intake = _RPCSDKIntake(
+        if broker:
+            state = AssetState(_BrokerIntakeStateBackend(manager), "ingest", asset_id)
+            intake = _BrokerSDKIntake(
                 soar, asset, params, state=state, poll_lock=nullcontext,
-                result=result, azure_factory=azure_factory, manager=manager, vault=_rpc_vault(soar),
+                result=result, azure_factory=azure_factory, manager=manager, vault=_broker_vault(soar),
             )
         else:
             backend = _IntakeStateBackend(manager, asset_id)
