@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync the runbook to the app version and verify its self-fingerprint."""
+"""Stamp the companion runbook version and verify its self-fingerprint."""
 
 import argparse
 import hashlib
@@ -21,6 +21,8 @@ VERSION_LINE = re.compile(
 
 HEADER_VERSION_LINE = re.compile(r'(?m)^(    Version: )(\d+\.\d+\.\d+)$')
 ROOT = Path(__file__).resolve().parents[1]
+# App-only release: reuse the existing companion runbook byte-for-byte.
+COMPANION_VERSIONS = {"1.1.2": "1.1.1"}
 
 
 def canonicalize(text: str) -> str:
@@ -72,11 +74,12 @@ def main() -> int:
     app_version = json.loads(Path(args.manifest).read_text())["app_version"]
     if not isinstance(app_version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", app_version):
         raise ValueError("app_version must use semantic versioning")
+    companion_version = COMPANION_VERSIONS.get(app_version, app_version)
     if len(VERSION_LINE.findall(text)) != 1 or len(HEADER_VERSION_LINE.findall(text)) != 1:
         raise ValueError("runbook must contain exactly one version declaration and header")
     if args.write:
-        text = replace_value(VERSION_LINE, text, app_version)
-        text = HEADER_VERSION_LINE.sub(lambda match: match.group(1) + app_version, text)
+        text = replace_value(VERSION_LINE, text, companion_version)
+        text = HEADER_VERSION_LINE.sub(lambda match: match.group(1) + companion_version, text)
     version, source_revision, build_id = expected_values(text)
 
     if args.write:
@@ -87,7 +90,7 @@ def main() -> int:
     current_source = SOURCE_LINE.search(text).group(0).split('"', 2)[1]
     current_build = BUILD_LINE.search(text).group(0).split('"', 2)[1]
     valid = current_source == source_revision and current_build == build_id
-    versions_match = version == app_version == HEADER_VERSION_LINE.search(text).group(2)
+    versions_match = version == companion_version == HEADER_VERSION_LINE.search(text).group(2)
     print(f"runbook_version={version}")
     print(f"runbook_source_revision={source_revision}")
     print(f"runbook_build_id={build_id}")

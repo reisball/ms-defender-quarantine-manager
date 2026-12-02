@@ -690,13 +690,13 @@ def register_connectivity(app: App, *, app_version: str, azure_factory: Callable
         message = "Connectivity test passed."
         if not {"app_version", "runbook_version"} <= evidence.keys():
             evidence["version_warning"] = "App/runbook version comparison unavailable; verify the installed pair against the release package."
-        elif (app_version, version) == ("1.1.1", "1.1.0"):
+        elif app_version in {"1.1.1", "1.1.2"} and version == "1.1.0":
             if getattr(asset, "runbook_start_method", None) == "rest":
                 evidence["version_warning"] = "Azure REST API requires runbook 1.1.1. Upgrade the runbook or select Webhook."
-        elif app_version != version:
+        elif app_version != version and (app_version, version) != ("1.1.2", "1.1.1"):
             evidence["version_warning"] = (
                 f"App version {app_version} differs from runbook version {version}. "
-                "Install the runbook from the same release before enabling automation."
+                "Check the app/runbook compatibility matrix before enabling automation."
             )
         if warning := evidence.get("version_warning"):
             message += " Warning: " + warning

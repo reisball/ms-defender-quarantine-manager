@@ -346,7 +346,7 @@ def test_version_bump_syncs_both_artifacts_and_rejects_split_versions(source, tm
     manifest_path = source / APP_SOURCES["ms_quarantine_for_splunk_soar.json"]
     manifest = json.loads(manifest_path.read_text())
     major, minor, patch = map(int, manifest["app_version"].split("."))
-    version = f"{major}.{minor}.{patch + 1}"
+    version = f"{major}.{minor}.{patch + 2}"  # Skip the intentional 1.1.2 app-only pairing.
     manifest["app_version"] = version
     manifest_path.write_text(json.dumps(manifest, indent=4) + "\n")
     assert_success(run(source, "python3", "tools/render_readme.py"))

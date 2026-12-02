@@ -340,6 +340,7 @@ def test_connectivity_registered_summary_and_manifest(monkeypatch):
     )
 
 
+@pytest.mark.parametrize("app_version", ["1.1.1", "1.1.2"])
 @pytest.mark.parametrize(
     ("method", "runbook_version", "warning"),
     [
@@ -353,12 +354,12 @@ def test_connectivity_registered_summary_and_manifest(monkeypatch):
     ],
 )
 def test_connectivity_version_warning_by_start_method(
-    monkeypatch, method, runbook_version, warning
+    monkeypatch, app_version, method, runbook_version, warning
 ):
     fixture_app = new_app()
     azure = Mock()
     azure.run_action.return_value = {"runbook_version": runbook_version}
-    register_connectivity(fixture_app, app_version="1.1.1", azure_factory=lambda _: azure)
+    register_connectivity(fixture_app, app_version=app_version, azure_factory=lambda _: azure)
     config = dict(CONFIG)
     if method is not None:
         config["runbook_start_method"] = method
@@ -371,7 +372,7 @@ def test_connectivity_version_warning_by_start_method(
     manager.handle_action({})
     (result,) = manager.get_results()
     assert result.get_status()
-    assert result.get_summary()["app_version"] == "1.1.1"
+    assert result.get_summary()["app_version"] == app_version
     assert result.get_summary().get("runbook_version") == runbook_version
     if warning is None:
         assert "version_warning" not in result.get_summary()
