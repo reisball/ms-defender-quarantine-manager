@@ -274,12 +274,6 @@ class _BrokerSDKIntake(SDKIntake):
         self.manager = manager
         self.vault = vault
 
-    def _ingest_settings(self):
-        settings = super()._ingest_settings()
-        if self._ingest_target != "soar":
-            raise AutomationError("Automation Broker polling supports the SOAR ingestion target only.")
-        return settings
-
     def save_state(self, state):
         self.state.put_all(state)
         return True
@@ -324,8 +318,6 @@ def register_polling(app: App, *, azure_factory=build_azure) -> None:
         broker = is_onprem_broker_install()
         if not broker and (not soar.client.headers.get("X-CSRFToken") or not soar.client.cookies.get("sessionid")):
             raise ActionFailure("Intake requires native SOAR session authentication or an Automation Broker.")
-        if broker and es:
-            raise ActionFailure("Automation Broker polling supports the SOAR ingestion target only.")
         if soar._get_es_finding_context() is not None:
             raise ActionFailure("Direct ES ingestion does not support linked SOAR containers; use SOAR-proxied ES ingestion.")
         asset_id = _asset_id(soar)

@@ -543,7 +543,7 @@ def test_unauthenticated_or_broker_style_runs_fail_before_intake(
 
 @pytest.mark.parametrize(
     "scenario", [
-        "empty", "mail", "manual", "separate", "interrupted", "save_error", "save_no_receipt",
+        "empty", "mail", "es_mail", "manual", "separate", "interrupted", "save_error", "save_no_receipt",
         "corrupt", "duplicate", "state_unavailable", "vault_missing", "vault_no_id",
         "vault_error", "container_rejected", "artifact_rejected", "artifact_empty",
         "artifact_multiple", "artifact_invalid",
@@ -629,6 +629,29 @@ def test_broker_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch,
         vault.create_attachment.side_effect = RuntimeError("Native Vault rejected")
     native_container = Mock(return_value=receipt)
     native_artifact = Mock(side_effect=save_artifacts)
+    es = scenario == "es_mail"
+    if es:
+        asset_data = setup.soar.get.return_value.json.return_value
+        asset_data["configuration"]["ingest"].update(
+            {"use_es_ingest": True, "es_security_domain": "threat"}
+        )
+        setup.soar.get.side_effect = lambda path: Mock(**{"json.return_value": (
+            {"base_url": "https://soar.example.invalid"} if path == "/rest/system_info" else asset_data
+        )})
+
+        def publish(findings, containers):
+            assert containers == [23]
+            assert vault.create_attachment.call_args_list[-1].args == (23, payload, "001_fixture.bin")
+            assert findings[0]["email"]["raw_email_link"].endswith("vault_id=eml-vault-id")
+            assert all(not call.args[0][0]["run_automation"] for call in native_artifact.call_args_list)
+            (row,) = read_ingest(db)[INGEST_STATE_KEY]["records"].values()
+            assert row["publication_started"] is True
+            return {
+                "status": "success", "created": 1, "failed": 0, "findings": ["f-1"],
+                "container_ids": [23], "errors": [],
+            }
+
+        setup.soar.create_findings_bulk.side_effect = publish
 
     def dispatch(params):
         fixture_app = new_app()
@@ -640,11 +663,11 @@ def test_broker_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch,
         monkeypatch.setattr(manager, "save_artifacts", native_artifact)
         config = {**CONFIG, "artifact_layout": "separate"} if scenario == "separate" else CONFIG
         monkeypatch.setattr(fixture_app, "_raw_asset_config", config, raising=False)
-        handler = manager.get_action("on_poll")
+        handler = manager.get_action("on_es_poll" if es else "on_poll")
         assert handler.meta.model_dump()["lock"] == {
             "enabled": True, "concurrency": False, "timeout": 1,
         }
-        handler(OnPollParams(**params), soar=setup.soar)
+        handler((polling.OnESPollParams if es else OnPollParams)(**params), soar=setup.soar)
         (result,) = manager.get_results()
         return result
 
@@ -678,9 +701,9 @@ def test_broker_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch,
             dispatch({})
     else:
         first = dispatch({"container_count": 1} if scenario == "manual" else {})
-        successful = scenario in {"empty", "mail", "manual", "separate", "duplicate"}
+        successful = scenario in {"empty", "mail", "es_mail", "manual", "separate", "duplicate"}
         assert first.get_status() is successful, first.get_message()
-        assert first.get_summary()["messages_published"] == int(scenario in {"mail", "manual", "separate", "duplicate"})
+        assert first.get_summary()["messages_published"] == int(scenario in {"mail", "es_mail", "manual", "separate", "duplicate"})
 
     assert db["unrelated"] == {"retained": True}
     if scenario == "empty":
@@ -725,33 +748,7 @@ def test_broker_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch,
     assert manual.get_summary()["messages_published"] == 0
     native_container.assert_called_once()
     assert before == (native_artifact.call_count, vault.create_attachment.call_count)
-
-
-@pytest.mark.parametrize("mode", ["es_action", "es_target"])
-def test_poll_rejects_unsupported_broker_modes(setup, monkeypatch, mode):
-    monkeypatch.setattr(polling, "is_onprem_broker_install", lambda: True)
-    setup.soar.client.headers = {"X-CSRFToken": "synthetic"}
-    setup.soar.client.cookies = {"sessionid": "synthetic"}
-    setup.soar._get_es_finding_context.return_value = None
-    fixture_app = new_app()
-    register_polling(fixture_app, azure_factory=lambda _: setup.azure)
-    monkeypatch.setattr(fixture_app, "_raw_asset_config", CONFIG, raising=False)
-    manager = fixture_app.actions_manager
-    load_state = Mock()
-    monkeypatch.setattr(manager, "load_state", load_state)
-    if mode == "es_target":
-        monkeypatch.setattr(polling, "_broker_vault", lambda _: Mock())
-        setup.soar.get.return_value.json.return_value["configuration"]["ingest"].update(
-            {"use_es_ingest": True, "es_security_domain": "test-domain"}
-        )
-    explicit_es = mode == "es_action"
-    handler = manager.get_action("on_es_poll" if explicit_es else "on_poll")
-    handler(polling.OnESPollParams() if explicit_es else OnPollParams(), soar=setup.soar)
-    (result,) = manager.get_results()
-    assert not result.get_status()
-    assert "SOAR ingestion target only" in result.get_message()
-    load_state.assert_not_called()
-    setup.azure.run_action.assert_not_called()
+    assert setup.soar.create_findings_bulk.call_count == int(es)
 
 
 def test_missing_persistent_checkpoint_is_not_acknowledged(
