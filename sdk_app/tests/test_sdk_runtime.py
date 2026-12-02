@@ -733,7 +733,8 @@ def test_poll_rejects_unsupported_broker_modes(setup, monkeypatch, mode):
     register_polling(fixture_app, azure_factory=lambda _: setup.azure)
     monkeypatch.setattr(fixture_app, "_raw_asset_config", CONFIG, raising=False)
     manager = fixture_app.actions_manager
-    monkeypatch.setattr(manager, "load_state", Mock())
+    load_state = Mock()
+    monkeypatch.setattr(manager, "load_state", load_state)
     if mode == "es_target":
         monkeypatch.setattr(polling, "_broker_vault", lambda _: Mock())
         setup.soar.get.return_value.json.return_value["configuration"]["ingest"].update(
@@ -745,7 +746,7 @@ def test_poll_rejects_unsupported_broker_modes(setup, monkeypatch, mode):
     (result,) = manager.get_results()
     assert not result.get_status()
     assert "SOAR ingestion target only" in result.get_message()
-    manager.load_state.assert_not_called()
+    load_state.assert_not_called()
     setup.azure.run_action.assert_not_called()
 
 
