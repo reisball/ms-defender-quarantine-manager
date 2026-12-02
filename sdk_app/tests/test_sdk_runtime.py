@@ -536,7 +536,14 @@ def test_unauthenticated_or_broker_style_runs_fail_before_intake(
     azure_factory.assert_not_called()
 
 
-@pytest.mark.parametrize("scenario", ["empty", "mail", "manual", "interrupted", "save_error", "corrupt", "duplicate"])
+@pytest.mark.parametrize(
+    "scenario", [
+        "empty", "mail", "manual", "separate", "interrupted", "save_error", "save_no_receipt",
+        "corrupt", "duplicate", "state_unavailable", "vault_missing", "vault_no_id",
+        "vault_error", "container_rejected", "artifact_rejected", "artifact_empty",
+        "artifact_multiple", "artifact_invalid",
+    ],
+)
 def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, scenario):
     monkeypatch.setattr(polling, "is_onprem_broker_rpc_install", lambda: True)
     monkeypatch.setattr(asset_state, "is_onprem_broker_rpc_install", lambda: True)
@@ -544,7 +551,10 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
     if scenario == "corrupt":
         db["ingest"] = "unreadable"
     vault = Mock()
-    monkeypatch.setattr(polling.sdk_vault, "PhantomVaultPlatform", lambda _: vault, raising=False)
+    monkeypatch.setattr(
+        polling.sdk_vault, "PhantomVaultPlatform",
+        None if scenario == "vault_missing" else lambda _: vault, raising=False,
+    )
     payload = b"\x00\xff"
     eml = (
         b"From: sender@example.invalid\r\nTo: recipient@example.invalid\r\n"
@@ -569,13 +579,23 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
 
     def save_state(state):
         records = state["ingest"][INGEST_STATE_KEY]["records"]
-        if scenario == "save_error" and any(row["publication_started"] for row in records.values()):
-            return False
+        if scenario in {"save_error", "save_no_receipt"} and any(
+            row["publication_started"] for row in records.values()
+        ):
+            return False if scenario == "save_error" else None
         db.update(deepcopy(state))
         return True
 
     def save_artifacts(artifacts):
         (artifact,) = artifacts
+        failures = {
+            "artifact_rejected": (False, "Native artifact rejected", [99]),
+            "artifact_empty": (True, "", []),
+            "artifact_multiple": (True, "", [99, 100]),
+            "artifact_invalid": (True, "", [True]),
+        }
+        if scenario in failures:
+            return failures[scenario]
         if artifact["run_automation"]:
             (row,) = db["ingest"][INGEST_STATE_KEY]["records"].values()
             assert row["publication_started"] is True
@@ -587,6 +607,12 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
 
     vault.create_attachment.side_effect = ["eml-vault-id", "binary-vault-id"]
     receipt = (False, "Duplicate container found", 23) if scenario == "duplicate" else (True, "", 23)
+    if scenario == "container_rejected":
+        receipt = (False, "Native container rejected", 23)
+    if scenario == "vault_no_id":
+        vault.create_attachment.side_effect = [None]
+    if scenario == "vault_error":
+        vault.create_attachment.side_effect = RuntimeError("Native Vault rejected")
     native_container = Mock(return_value=receipt)
     native_artifact = Mock(side_effect=save_artifacts)
 
@@ -594,11 +620,12 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
         fixture_app = new_app()
         register_polling(fixture_app, azure_factory=lambda _: setup.azure)
         manager = fixture_app.actions_manager
-        monkeypatch.setattr(manager, "load_state", lambda: deepcopy(db))
+        monkeypatch.setattr(manager, "load_state", lambda: None if scenario == "state_unavailable" else deepcopy(db))
         monkeypatch.setattr(manager, "save_state", save_state)
         monkeypatch.setattr(manager, "save_container", native_container)
         monkeypatch.setattr(manager, "save_artifacts", native_artifact)
-        monkeypatch.setattr(fixture_app, "_raw_asset_config", CONFIG, raising=False)
+        config = {**CONFIG, "artifact_layout": "separate"} if scenario == "separate" else CONFIG
+        monkeypatch.setattr(fixture_app, "_raw_asset_config", config, raising=False)
         handler = manager.get_action("on_poll")
         assert handler.meta.model_dump()["lock"] == {
             "enabled": True, "concurrency": False, "timeout": 1,
@@ -619,13 +646,27 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
         setup.azure.run_action.assert_not_called()
         native_container.assert_not_called()
         return
+    if scenario == "vault_missing":
+        result = dispatch({})
+        assert not result.get_status()
+        assert "native SOAR Vault adapter" in result.get_message()
+        setup.azure.run_action.assert_not_called()
+        return
+    if scenario == "state_unavailable":
+        result = dispatch({})
+        assert not result.get_status()
+        assert "could not load the intake checkpoint" in result.get_message()
+        setup.azure.run_action.assert_not_called()
+        native_container.assert_not_called()
+        return
     if scenario == "interrupted":
         with pytest.raises(KeyboardInterrupt):
             dispatch({})
     else:
         first = dispatch({"container_count": 1} if scenario == "manual" else {})
-        assert first.get_status() is (scenario != "save_error"), first.get_message()
-        assert first.get_summary()["messages_published"] == int(scenario in {"mail", "manual", "duplicate"})
+        successful = scenario in {"empty", "mail", "manual", "separate", "duplicate"}
+        assert first.get_status() is successful, first.get_message()
+        assert first.get_summary()["messages_published"] == int(scenario in {"mail", "manual", "separate", "duplicate"})
 
     assert db["unrelated"] == {"retained": True}
     if scenario == "empty":
@@ -636,16 +677,69 @@ def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, sc
 
     native_container.assert_called_once()
     assert native_container.call_args.args[0]["run_automation"] is False
+    if scenario == "container_rejected":
+        assert "Native container rejected" in first.get_message()
+        vault.create_attachment.assert_not_called()
+        native_artifact.assert_not_called()
+        return
     assert vault.create_attachment.call_args_list[0].args[1] == eml
-    if scenario == "save_error":
+    if scenario in {"save_error", "save_no_receipt", "vault_no_id", "vault_error"}:
+        assert not any(call.args[0][0]["run_automation"] for call in native_artifact.call_args_list)
+        scheduled = dispatch({})
+        assert scheduled.get_status(), scheduled.get_message()
+        assert scheduled.get_summary()["messages_published"] == 0
+        native_container.assert_called_once()
         assert not any(call.args[0][0]["run_automation"] for call in native_artifact.call_args_list)
         return
+    if scenario.startswith("artifact_"):
+        expected = "Native artifact rejected" if scenario == "artifact_rejected" else "No successful artifact receipt"
+        assert expected in first.get_message()
+        native_artifact.assert_called_once()
+        scheduled = dispatch({})
+        assert scheduled.get_status(), scheduled.get_message()
+        assert scheduled.get_summary()["messages_published"] == 0
+        native_artifact.assert_called_once()
+        return
+    if scenario == "separate":
+        artifacts = [call.args[0][0] for call in native_artifact.call_args_list]
+        assert artifacts[0]["name"] == "Quarantine release request"
+        assert not artifacts[0]["run_automation"]
+        assert sum(artifact["run_automation"] for artifact in artifacts) == 1
     before = (native_artifact.call_count, vault.create_attachment.call_count)
     manual = dispatch({} if scenario == "interrupted" else {"container_count": 1})
     assert manual.get_status(), manual.get_message()
     assert manual.get_summary()["messages_published"] == 0
     native_container.assert_called_once()
     assert before == (native_artifact.call_count, vault.create_attachment.call_count)
+
+
+@pytest.mark.parametrize("mode", ["websocket", "rpc_es_action", "rpc_es_target"])
+def test_poll_rejects_unsupported_broker_modes(setup, monkeypatch, mode):
+    rpc = mode != "websocket"
+    monkeypatch.setattr(polling, "is_onprem_broker_rpc_install", lambda: rpc)
+    monkeypatch.setattr(polling, "is_onprem_broker_install", lambda: True)
+    setup.soar.client.headers = {"X-CSRFToken": "synthetic"}
+    setup.soar.client.cookies = {"sessionid": "synthetic"}
+    setup.soar._get_es_finding_context.return_value = None
+    fixture_app = new_app()
+    register_polling(fixture_app, azure_factory=lambda _: setup.azure)
+    monkeypatch.setattr(fixture_app, "_raw_asset_config", CONFIG, raising=False)
+    manager = fixture_app.actions_manager
+    monkeypatch.setattr(manager, "load_state", Mock())
+    if mode == "rpc_es_target":
+        monkeypatch.setattr(polling, "_rpc_vault", lambda _: Mock())
+        setup.soar.get.return_value.json.return_value["configuration"]["ingest"].update(
+            {"use_es_ingest": True, "es_security_domain": "test-domain"}
+        )
+    explicit_es = mode == "rpc_es_action"
+    handler = manager.get_action("on_es_poll" if explicit_es else "on_poll")
+    handler(polling.OnESPollParams() if explicit_es else OnPollParams(), soar=setup.soar)
+    (result,) = manager.get_results()
+    assert not result.get_status()
+    expected = "SOAR ingestion target only" if rpc else "native SOAR session authentication"
+    assert expected in result.get_message()
+    manager.load_state.assert_not_called()
+    setup.azure.run_action.assert_not_called()
 
 
 def test_missing_persistent_checkpoint_is_not_acknowledged(

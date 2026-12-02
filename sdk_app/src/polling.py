@@ -292,12 +292,12 @@ class _RPCSDKIntake(SDKIntake):
         ok, message, container_id = self.manager.save_container(container)
         duplicate = isinstance(message, str) and "duplicate container found" in message.lower()
         valid_id = type(container_id) is int and container_id > 0
-        return (ok or duplicate) and valid_id, "No successful container receipt.", container_id
+        return (ok or duplicate) and valid_id, message or "No successful container receipt.", container_id
 
     def save_artifact(self, artifact):
-        ok, _, ids = self.manager.save_artifacts([artifact])
+        ok, message, ids = self.manager.save_artifacts([artifact])
         artifact_id = ids[0] if ok and isinstance(ids, list) and len(ids) == 1 else None
-        return ok and type(artifact_id) is int and artifact_id > 0, "No successful artifact receipt.", artifact_id
+        return ok and type(artifact_id) is int and artifact_id > 0, message or "No successful artifact receipt.", artifact_id
 
     def _store_in_vault(self, content, identity, *, container_id, file_name):
         vault_id = self.vault.create_attachment(container_id, content, file_name)
