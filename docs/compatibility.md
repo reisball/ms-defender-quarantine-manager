@@ -28,10 +28,8 @@ if the connectivity check succeeds. Compare the reported runbook build ID with
 
 The app requires Splunk SOAR 8.7 or later with Python 3.13 and ships with SDK 8.1.1.
 
-| Execution mode | SOAR events | Linked ES findings |
-|---|---|---|
-| Native SOAR | Scheduled polling and Poll Now | Supported with a linked ES instance |
-| Automation Broker (including the internal SOAR Cloud broker) | Scheduled polling and Poll Now | Supported with a linked ES instance |
+Scheduled polling and Poll Now support SOAR events and linked ES findings both
+in native SOAR and through Automation Broker, including the internal SOAR Cloud broker.
 
 Do not switch assets with existing import history between native and broker
 execution. See [Ingestion](ingestion.md) for details.
