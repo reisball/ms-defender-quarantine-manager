@@ -108,8 +108,7 @@ class _BrokerIntakeStateBackend:
             raise AutomationError("SOAR could not load the intake checkpoint.")
         # The SDK stores a mapping or an encrypted string, depending on the runtime.
         if "ingest" in state and not (
-            isinstance(state["ingest"], dict)
-            or (not is_onprem_broker_rpc_install() and isinstance(state["ingest"], str) and state["ingest"])
+            isinstance(state["ingest"], dict) or (not is_onprem_broker_rpc_install() and isinstance(state["ingest"], str) and state["ingest"])
         ):
             raise AutomationError("SOAR returned an unreadable intake checkpoint.")
         return state
@@ -323,9 +322,7 @@ def register_polling(app: App, *, azure_factory=build_azure) -> None:
     def run(params, soar: SOARClient, asset: BaseAsset, *, es: bool) -> ActionResult:
         params_dict = params.model_dump()
         broker = is_onprem_broker_install()
-        if not broker and (
-            not soar.client.headers.get("X-CSRFToken") or not soar.client.cookies.get("sessionid")
-        ):
+        if not broker and (not soar.client.headers.get("X-CSRFToken") or not soar.client.cookies.get("sessionid")):
             raise ActionFailure("Intake requires native SOAR session authentication or an Automation Broker.")
         if broker and es:
             raise ActionFailure("Automation Broker polling supports the SOAR ingestion target only.")
@@ -337,14 +334,26 @@ def register_polling(app: App, *, azure_factory=build_azure) -> None:
         if broker:
             state = AssetState(_BrokerIntakeStateBackend(manager), "ingest", asset_id)
             intake = _BrokerSDKIntake(
-                soar, asset, params, state=state, poll_lock=nullcontext,
-                result=result, azure_factory=azure_factory, manager=manager, vault=_broker_vault(soar),
+                soar,
+                asset,
+                params,
+                state=state,
+                poll_lock=nullcontext,
+                result=result,
+                azure_factory=azure_factory,
+                manager=manager,
+                vault=_broker_vault(soar),
             )
         else:
             backend = _IntakeStateBackend(manager, asset_id)
             intake = SDKIntake(
-                soar, asset, params, state=AssetState(backend, "ingest", asset_id),
-                poll_lock=backend.poll_lock, result=result, azure_factory=azure_factory,
+                soar,
+                asset,
+                params,
+                state=AssetState(backend, "ingest", asset_id),
+                poll_lock=backend.poll_lock,
+                result=result,
+                azure_factory=azure_factory,
             )
         intake._run_native_poll(params_dict, require_es=es)
         return result.result
