@@ -2,6 +2,8 @@
 
 [Back to README](../README.md)
 
+The app requires Splunk SOAR 8.7 or later with Python 3.13 and ships with SDK 8.1.1.
+
 ## Supported version pairs
 
 | SOAR app | Runbook start method | Azure runbook |
@@ -23,16 +25,6 @@ not warn for the supported pairs listed above.
 Other version mismatches or unavailable version information produce a warning
 if the connectivity check succeeds. Compare the reported runbook build ID with
 `$RunbookBuildId` in the shipped runbook to identify the installed build.
-
-## Polling support in app 1.1.2
-
-The app requires Splunk SOAR 8.7 or later with Python 3.13 and ships with SDK 8.1.1.
-
-Scheduled polling and Poll Now support SOAR events and linked ES findings both
-in native SOAR and through Automation Broker, including the internal SOAR Cloud broker.
-
-Do not switch assets with existing import history between native and broker
-execution. See [Ingestion](ingestion.md) for details.
 
 ## First installation
 
