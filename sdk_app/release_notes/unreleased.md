@@ -1,6 +1,5 @@
 **Unreleased**
 
-* Choose Webhook or Azure REST API for each SOAR asset. Existing assets continue to use Webhook by default. With app 1.1.1, Webhook can keep using runbook 1.1.0; Azure REST API requires runbook 1.1.1.
-* Updated asset field labels and in-app help.
-* Reworked the security documentation.
-* The runbook accepts job parameters from the Azure Automation Jobs REST API as well as existing webhook requests.
+* Added Automation Broker support for SOAR events and linked ES findings with scheduled polling and Poll Now.
+* Updated the Splunk SOAR SDK to 8.1.1.
+* The companion runbook is versioned 1.1.2 with no behavior changes. Existing assets can keep runbook 1.1.1 with either start method, or 1.1.0 with Webhook.

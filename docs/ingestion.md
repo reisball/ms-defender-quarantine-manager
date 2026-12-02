@@ -19,6 +19,16 @@ For each admitted message, the app:
 
 ES setup is not required for this path. See [Enterprise Security](#enterprise-security) for the separate findings path.
 
+For either ingestion target over an **Automation Broker**, including the internal
+broker used by SOAR Cloud Automation Isolation, scheduled polling and
+**Poll Now** use SOAR's native event, artifact, Vault, and asset state interfaces.
+Do not switch an asset with existing import history between native and broker
+execution, including when enabling SOAR Cloud Automation Isolation. The modes do
+not share checkpoints: messages still in `Requested` status may be imported
+again. If you need to change execution modes, use a fresh asset and keep polling
+disabled on the previous asset.
+The Azure Automation runbook and its permissions are unchanged.
+
 Use **one ingesting asset per tenant**. Each asset has its own state, so two assets can import the same message. Changing an asset's tenant, organization or target while it has tracked messages is rejected. Do not delete app state to get around this.
 
 Schedule and container label are set in the asset's **Ingest Settings**. Disabling the schedule pauses automatic imports.

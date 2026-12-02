@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- Splunk SOAR 8.7.0 or later with Python 3.13 and native execution.
+- Splunk SOAR 8.7.0 or later with Python 3.13. SOAR and linked ES ingestion work with native execution and Automation Broker polling; see [Ingestion](ingestion.md).
 - An Azure Automation Account with a PowerShell 7.4 runtime environment and the `ExchangeOnlineManagement` module installed in that environment.
 - The Automation Account’s **system-assigned managed identity** runs the quarantine commands in Exchange Online.
 
@@ -57,9 +57,9 @@ Set the Exchange tenant domain either in the SOAR asset’s `exchange_organizati
 
 ### 6. Install the app in Splunk SOAR
 
-Install `ms-defender-quarantine-manager-<version>.tgz`. For a new installation,
-use the runbook from the same release. When upgrading to app 1.1.1, you can keep
-runbook 1.1.0 if the asset uses Webhook. Azure REST API requires runbook 1.1.1.
+Install `ms-defender-quarantine-manager-<version>.tgz`. For a new installation
+of app 1.1.2, use runbook 1.1.2. When upgrading, you can keep runbook 1.1.1
+with either start method, or runbook 1.1.0 with Webhook.
 
 See also: [Supported app and runbook version pairs](compatibility.md).
 

@@ -465,6 +465,7 @@ jobs:
           diff -qr "$build_one" "$build_two"
           (cd "$build_one" && sha256sum -c SHA256SUMS)
           app_version=$(jq -er .app_version "$build_one/BUILD_METADATA.json")
+          runbook_version=$(jq -er .runbook_version "$build_one/BUILD_METADATA.json")
           package="$build_one/ms-defender-quarantine-manager-${app_version}.tgz"
           tar -xzf "$package" -C "$package_check"
           app="$package_check/MS Defender Quarantine Manager"
@@ -472,7 +473,7 @@ jobs:
           python -m compileall -q "$app/src"
           python tools/render_sdk_notice.py "$package" "$package_check/NOTICE"
           cmp "$package_check/NOTICE" "$app/NOTICE"
-          cmp runbook/runbook.ps1 "$build_one/ms-defender-quarantine-manager-runbook-${app_version}.ps1"
+          cmp runbook/runbook.ps1 "$build_one/ms-defender-quarantine-manager-runbook-${runbook_version}.ps1"
           mkdir -p release-artifacts
           cp "$build_one"/* release-artifacts/
 

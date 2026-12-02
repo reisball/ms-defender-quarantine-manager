@@ -25,7 +25,7 @@ COPYING = re.compile(
 NOTICES = Path(__file__).resolve().parent / "soar-tooling/notices"
 APP = "MS Defender Quarantine Manager"
 APP_ID = "2e21b2c5-a6a6-4fb4-8df7-9dd1135ab08e"
-# SDK 8.0.2 verifies the sdist against uv.lock, then builds it locally.
+# SDK 8.1.1 verifies the sdist against uv.lock, then builds it locally.
 LOCAL_WHEEL = "red_black_tree_mod-1.22-py3-none-any.whl"
 OPENSSL_LICENSES = {"4.0.3": "openssl-4.0.3.txt"}
 RUST_NOTICES = {
@@ -267,7 +267,7 @@ def validate(files: dict, project: Path) -> dict:
         "python_version": "3.13",
         "min_phantom_version": "8.7.0",
         "supports_es_polling": True,
-        "packaged_by": "splunk-soar-sdk 8.0.2",
+        "packaged_by": "splunk-soar-sdk 8.1.1",
     }
     for key, value in required.items():
         if manifest.get(key) != value:

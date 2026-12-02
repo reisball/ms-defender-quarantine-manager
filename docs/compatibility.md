@@ -2,6 +2,8 @@
 
 [Back to README](../README.md)
 
+The app requires Splunk SOAR 8.7 or later with Python 3.13 and ships with SDK 8.1.1.
+
 ## Supported version pairs
 
 | SOAR app | Runbook start method | Azure runbook |
@@ -10,14 +12,16 @@
 | 1.1.0 | Webhook | 1.1.0 |
 | 1.1.1 | Webhook (default) | 1.1.0 or 1.1.1 |
 | 1.1.1 | Azure REST API | 1.1.1 |
+| 1.1.2 | Webhook (default) | 1.1.0, 1.1.1, or 1.1.2 |
+| 1.1.2 | Azure REST API | 1.1.1 or 1.1.2 |
 
-When upgrading the app from 1.1.0 to 1.1.1, you can keep the existing runbook and
-webhook URL if you continue to use Webhook. To switch to Azure REST API, publish
-runbook 1.1.1 before changing the asset's start method. Installing the app does
-not update the runbook in Azure.
+For a new installation, use the matching app and runbook versions. Existing
+assets can keep their runbook when upgrading the app if the pair is listed
+above. To switch from runbook 1.1.0 to Azure REST API, publish a supported newer
+runbook first. Installing the app does not update the runbook in Azure.
 
 **Test Connectivity** reports the app and runbook versions separately. It does
-not warn about the supported 1.1.1 app / 1.1.0 runbook pairing when using Webhook.
+not warn for the supported pairs listed above.
 Other version mismatches or unavailable version information produce a warning
 if the connectivity check succeeds. Compare the reported runbook build ID with
 `$RunbookBuildId` in the shipped runbook to identify the installed build.
