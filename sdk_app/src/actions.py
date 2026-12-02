@@ -165,7 +165,7 @@ class ReleaseQuarantineMessageOutput(ActionOutput):
     message: str = OutputField(example_values=["Quarantine release confirmed by Exchange."])
     identity: str = OutputField(example_values=["c14401cf-aa9a-465b-cfd5-08d0f0ca37c5\\4c2ca98e-94ea-db3a-7eb8-3b63657d4db7"])
     action: str = OutputField(example_values=["release"])
-    runbook_version: str = OutputField(example_values=["1.1.1"])
+    runbook_version: str = OutputField(example_values=["1.1.2"])
     azure_job_id: str = OutputField(example_values=["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"])
     last_job_status: str = OutputField(example_values=["Running", "Stopped", "Completed"])
     observed_release_status: str = OutputField(example_values=["Released", "PreparingToRelease"])
@@ -181,7 +181,7 @@ class DenyQuarantineReleaseOutput(ActionOutput):
     message: str = OutputField(example_values=["Quarantine deny confirmed by Exchange."])
     identity: str = OutputField(example_values=["c14401cf-aa9a-465b-cfd5-08d0f0ca37c5\\4c2ca98e-94ea-db3a-7eb8-3b63657d4db7"])
     action: str = OutputField(example_values=["deny"])
-    runbook_version: str = OutputField(example_values=["1.1.1"])
+    runbook_version: str = OutputField(example_values=["1.1.2"])
     azure_job_id: str = OutputField(example_values=["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"])
     last_job_status: str = OutputField(example_values=["Running", "Stopped", "Completed"])
     observed_release_status: str = OutputField(example_values=["Denied", "PreparingToRelease"])
@@ -692,7 +692,7 @@ def register_connectivity(app: App, *, app_version: str, azure_factory: Callable
             evidence["version_warning"] = "App/runbook version comparison unavailable; verify the installed pair against the release package."
         elif app_version in {"1.1.1", "1.1.2"} and version == "1.1.0":
             if getattr(asset, "runbook_start_method", None) == "rest":
-                evidence["version_warning"] = "Azure REST API requires runbook 1.1.1. Upgrade the runbook or select Webhook."
+                evidence["version_warning"] = "Azure REST API requires runbook 1.1.1 or later. Upgrade the runbook or select Webhook."
         elif app_version != version and (app_version, version) != ("1.1.2", "1.1.1"):
             evidence["version_warning"] = (
                 f"App version {app_version} differs from runbook version {version}. "

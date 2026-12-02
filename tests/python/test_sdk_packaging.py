@@ -246,14 +246,14 @@ def test_default_release_uses_sdk_manifest_and_keeps_companion_separate(
     monkeypatch.setenv("SOURCE_DATE_EPOCH", str(EPOCH))
     assert_success(run(repo, "bash", "tools/build_release.sh", str(output)))
     package = output / "ms-defender-quarantine-manager-1.1.2.tgz"
-    companion = output / "ms-defender-quarantine-manager-runbook-1.1.1.ps1"
+    companion = output / "ms-defender-quarantine-manager-runbook-1.1.2.ps1"
     assert package.read_bytes() == (repo / "sdk-fixture.tgz").read_bytes()
     assert companion.read_bytes() == (repo / "runbook/runbook.ps1").read_bytes()
     assert set(packaging.files_of(package)) == {"manifest.json"}
     metadata = json.loads((output / "BUILD_METADATA.json").read_bytes())
     assert metadata["source_commit"] == git(repo, "rev-parse", "HEAD")
     assert metadata["app_version"] == "1.1.2"
-    assert metadata["runbook_version"] == "1.1.1"
+    assert metadata["runbook_version"] == "1.1.2"
     assert_success(run(output, "sha256sum", "-c", "SHA256SUMS"))
 
     previous = {p.name: p.read_bytes() for p in output.iterdir()}

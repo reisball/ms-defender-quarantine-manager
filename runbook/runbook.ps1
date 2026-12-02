@@ -110,7 +110,7 @@
     Author:  Kai Seidenschnur
     Copyright: 2026 Kai Seidenschnur
     License: Apache-2.0
-    Version: 1.1.1
+    Version: 1.1.2
     Runtime: match the exact known-good Microsoft Automation job (account,
              system identity, runtime, module); the loaded
              ExchangeOnlineManagement version is reported by diagnose and
@@ -342,9 +342,9 @@ $ExportMaxDecodedBytes    = 24 * 1024 * 1024
 $ExportScanBlockChars     = 256 * 1024
 $Base64AllowedWhitespacePattern = "[\x09\x0A\x0D\x20]"
 $Base64UnsupportedWhitespacePattern = "[^\S\x09\x0A\x0D\x20]"
-$RunbookVersion           = "1.1.1"
-$RunbookSourceRevision    = "sha256:e02152c86e52f02ca71f7024a77f71528ec336ce8e25b3921c9f79a6f9a43d91"
-$RunbookBuildId           = "ms-quarantine-for-splunk-soar-runbook-1.1.1+sha256.e02152c86e52f02ca71f7024a77f71528ec336ce8e25b3921c9f79a6f9a43d91"
+$RunbookVersion           = "1.1.2"
+$RunbookSourceRevision    = "sha256:f5b53f6748adc05e041d467ae6a80516358fc2994ecb428fdece5dded52d341b"
+$RunbookBuildId           = "ms-quarantine-for-splunk-soar-runbook-1.1.2+sha256.f5b53f6748adc05e041d467ae6a80516358fc2994ecb428fdece5dded52d341b"
 $ReleaseContractId        = "identity_releasetoall"
 $PostconditionMaxAttempts = 7
 $PostconditionPollSeconds = 10

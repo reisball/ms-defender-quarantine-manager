@@ -10,13 +10,13 @@
 | 1.1.0 | Webhook | 1.1.0 |
 | 1.1.1 | Webhook (default) | 1.1.0 or 1.1.1 |
 | 1.1.1 | Azure REST API | 1.1.1 |
-| 1.1.2 | Webhook (default) | 1.1.0 or 1.1.1 |
-| 1.1.2 | Azure REST API | 1.1.1 |
+| 1.1.2 | Webhook (default) | 1.1.0, 1.1.1, or 1.1.2 |
+| 1.1.2 | Azure REST API | 1.1.1 or 1.1.2 |
 
-When upgrading the app from 1.1.0 to 1.1.1 or 1.1.2, you can keep the existing runbook and
-webhook URL if you continue to use Webhook. To switch to Azure REST API, publish
-runbook 1.1.1 before changing the asset's start method. Installing the app does
-not update the runbook in Azure.
+For a new installation, use the matching app and runbook versions. Existing
+assets can keep their runbook when upgrading the app if the pair is listed
+above. To switch from runbook 1.1.0 to Azure REST API, publish a supported newer
+runbook first. Installing the app does not update the runbook in Azure.
 
 **Test Connectivity** reports the app and runbook versions separately. It does
 not warn for the supported pairs listed above.

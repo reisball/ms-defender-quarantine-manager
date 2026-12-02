@@ -349,6 +349,8 @@ def test_connectivity_registered_summary_and_manifest(monkeypatch):
         ("rest", "1.1.0", "Azure REST API requires runbook 1.1.1"),
         ("rest", "1.1.1", None),
         ("webhook", "1.1.1", None),
+        ("rest", "1.1.2", None),
+        ("webhook", "1.1.2", None),
         ("webhook", "1.0.0", "differs from runbook version"),
         ("webhook", None, "version comparison unavailable"),
     ],
@@ -356,6 +358,8 @@ def test_connectivity_registered_summary_and_manifest(monkeypatch):
 def test_connectivity_version_warning_by_start_method(
     monkeypatch, app_version, method, runbook_version, warning
 ):
+    if app_version == "1.1.1" and runbook_version == "1.1.2":
+        warning = "differs from runbook version"
     fixture_app = new_app()
     azure = Mock()
     azure.run_action.return_value = {"runbook_version": runbook_version}
