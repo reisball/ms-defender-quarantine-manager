@@ -10,14 +10,16 @@ from unittest.mock import MagicMock, Mock
 import httpx2
 import pytest
 import requests
+from soar_sdk import asset_state
 from soar_sdk.app import platform_encryption_backend
 from soar_sdk.asset_state import AssetState
 from soar_sdk.params import OnPollParams
 
-from src.actions import register_connectivity, register_quarantine_actions
+from src import polling
+from src.actions import build_azure, register_connectivity, register_quarantine_actions
 from src.app import Asset, app
 from src.ms_quarantine_for_splunk_soar_ingestion import INGEST_STATE_KEY
-from src.ms_quarantine_for_splunk_soar_utils import AutomationError
+from src.ms_quarantine_for_splunk_soar_utils import AutomationError, MSQuarantineForSplunkSOARUtils
 from src.polling import SDKIntake, _IntakeStateBackend, _PollResult, register_polling
 
 IDENTITY = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\\bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
@@ -530,8 +532,109 @@ def test_unauthenticated_or_broker_style_runs_fail_before_intake(
     manager.handle_action({})
     (result,) = manager.get_results()
     assert not result.get_status()
-    assert "Native SOAR session authentication" in result.get_message()
+    assert "native SOAR session authentication" in result.get_message()
     azure_factory.assert_not_called()
+
+
+@pytest.mark.parametrize("scenario", ["empty", "mail", "manual", "interrupted", "save_error"])
+def test_rpc_poll_uses_native_sdk_receipts_and_soar_state(setup, monkeypatch, scenario):
+    monkeypatch.setattr(polling, "is_onprem_broker_rpc_install", lambda: True)
+    monkeypatch.setattr(asset_state, "is_onprem_broker_rpc_install", lambda: True)
+    db = {"unrelated": {"retained": True}}
+    vault = Mock()
+    monkeypatch.setattr(polling, "_rpc_vault", lambda _: vault)
+    payload = b"\x00\xff"
+    eml = (
+        b"From: sender@example.invalid\r\nTo: recipient@example.invalid\r\n"
+        b"Subject: Fixture\r\nMIME-Version: 1.0\r\n"
+        b'Content-Type: multipart/mixed; boundary="fixture"\r\n\r\n'
+        b"--fixture\r\nContent-Type: text/plain\r\n\r\nFixture\r\n"
+        b"--fixture\r\nContent-Type: application/octet-stream\r\n"
+        b'Content-Disposition: attachment; filename="fixture.bin"\r\n'
+        b"Content-Transfer-Encoding: base64\r\n\r\nAP8=\r\n--fixture--\r\n"
+    )
+    ordinary_azure = setup.azure.run_action.side_effect
+
+    def azure_action(name, **kwargs):
+        if scenario == "empty":
+            assert name == "list"
+            return {"messages": [], "count": 0}
+        if name == "export":
+            return {"_eml_bytes": eml}
+        return ordinary_azure(name, **kwargs)
+
+    setup.azure.run_action.side_effect = azure_action
+
+    def save_state(state):
+        records = state["ingest"][INGEST_STATE_KEY]["records"]
+        if scenario == "save_error" and any(row["publication_started"] for row in records.values()):
+            return False
+        db.update(deepcopy(state))
+        return True
+
+    def save_artifacts(artifacts):
+        (artifact,) = artifacts
+        if artifact["run_automation"]:
+            (row,) = db["ingest"][INGEST_STATE_KEY]["records"].values()
+            assert row["publication_started"] is True
+            assert vault.create_attachment.call_count == 2
+            assert vault.create_attachment.call_args.args == (23, payload, "001_fixture.bin")
+            if scenario == "interrupted":
+                raise KeyboardInterrupt
+        return True, "", [99]
+
+    vault.create_attachment.side_effect = ["eml-vault-id", "binary-vault-id"]
+    native_container = Mock(return_value=(True, "", 23))
+    native_artifact = Mock(side_effect=save_artifacts)
+
+    def dispatch(params):
+        fixture_app = new_app()
+        register_polling(fixture_app, azure_factory=lambda _: setup.azure)
+        manager = fixture_app.actions_manager
+        monkeypatch.setattr(manager, "load_state", lambda: deepcopy(db))
+        monkeypatch.setattr(manager, "save_state", save_state)
+        monkeypatch.setattr(manager, "save_container", native_container)
+        monkeypatch.setattr(manager, "save_artifacts", native_artifact)
+        monkeypatch.setattr(fixture_app, "_raw_asset_config", CONFIG, raising=False)
+        handler = manager.get_action("on_poll")
+        assert handler.meta.model_dump()["lock"] == {
+            "enabled": True, "concurrency": False, "timeout": 1,
+        }
+        handler(OnPollParams(**params), soar=setup.soar)
+        (result,) = manager.get_results()
+        return result
+
+    setup.soar.container.create.side_effect = AssertionError("SDK test store must not be used")
+    setup.soar.artifact.create.side_effect = AssertionError("SDK test store must not be used")
+    setup.soar.vault.create_attachment.side_effect = AssertionError("SDK test store must not be used")
+    setup.soar._get_es_finding_context.return_value = None
+    if scenario == "interrupted":
+        with pytest.raises(KeyboardInterrupt):
+            dispatch({})
+    else:
+        first = dispatch({"container_count": 1} if scenario == "manual" else {})
+        assert first.get_status() is (scenario != "save_error"), first.get_message()
+        assert first.get_summary()["messages_published"] == int(scenario in {"mail", "manual"})
+
+    assert db["unrelated"] == {"retained": True}
+    if scenario == "empty":
+        native_container.assert_not_called()
+        native_artifact.assert_not_called()
+        vault.create_attachment.assert_not_called()
+        return
+
+    native_container.assert_called_once()
+    assert native_container.call_args.args[0]["run_automation"] is False
+    assert vault.create_attachment.call_args_list[0].args[1] == eml
+    if scenario == "save_error":
+        assert not any(call.args[0][0]["run_automation"] for call in native_artifact.call_args_list)
+        return
+    before = (native_artifact.call_count, vault.create_attachment.call_count)
+    manual = dispatch({} if scenario == "interrupted" else {"container_count": 1})
+    assert manual.get_status(), manual.get_message()
+    assert manual.get_summary()["messages_published"] == 0
+    native_container.assert_called_once()
+    assert before == (native_artifact.call_count, vault.create_attachment.call_count)
 
 
 def test_missing_persistent_checkpoint_is_not_acknowledged(
@@ -817,9 +920,6 @@ def test_sdk_inspect_requires_observed_status(observed_status):
 @pytest.mark.parametrize("scenario", ["confirmed", "rejected", "timeout"])
 def test_rest_asset_without_webhook_dispatches_and_preserves_job_evidence(monkeypatch, tmp_path, scenario):
     fixture_app = new_app()
-    from src.actions import build_azure
-    from src.ms_quarantine_for_splunk_soar_utils import MSQuarantineForSplunkSOARUtils
-
     config = {key: value for key, value in CONFIG.items() if key != "webhook_url"}
     config.update(
         runbook_start_method="rest", runbook_name="published",

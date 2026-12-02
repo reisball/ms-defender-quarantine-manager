@@ -14,9 +14,13 @@ from soar_sdk.asset import BaseAsset
 from soar_sdk.asset_state import AssetState
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
-from soar_sdk.meta.actions import ActionMeta
+from soar_sdk.meta.actions import ActionLock, ActionMeta
 from soar_sdk.params import OnESPollParams, OnPollParams
-from soar_sdk.shims.phantom.install_info import is_onprem_broker_install
+from soar_sdk.shims.phantom import vault as sdk_vault
+from soar_sdk.shims.phantom.install_info import (
+    is_onprem_broker_install,
+    is_onprem_broker_rpc_install,
+)
 
 from .actions import _execution_lock, _map_error, build_azure
 from .ms_quarantine_for_splunk_soar_es_ingestion import NativeESClient
@@ -89,6 +93,27 @@ class _IntakeStateBackend:
 
     def poll_lock(self):
         return _execution_lock("ingest", self.key, parent=Path(self.manager.get_state_dir()))
+
+
+class _RPCIntakeStateBackend:
+    """Use SDK ActionsManager's SOAR-backed RPC state, never broker-local files.
+
+    AssetState preserves other state partitions, but does not check the
+    backend's native return value when saving.
+    """
+
+    def __init__(self, manager):
+        self.manager = manager
+
+    def load_state(self) -> dict:
+        state = self.manager.load_state()
+        if not isinstance(state, dict):
+            raise AutomationError("SOAR could not load the intake checkpoint.")
+        return state
+
+    def save_state(self, state: dict) -> None:
+        if not self.manager.save_state(state):
+            raise AutomationError("SOAR did not persist the intake checkpoint.")
 
 
 class _LinkedES:
@@ -239,6 +264,49 @@ class SDKIntake(NativeIngestionMixin, QuarantineMail):
     save_progress = staticmethod(logger.progress)
 
 
+class _RPCSDKIntake(SDKIntake):
+    """Use the same native ingestion helpers as the SDK's on_poll decorator."""
+
+    def __init__(self, *args, manager, vault, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.manager = manager
+        self.vault = vault
+
+    def _ingest_settings(self):
+        settings = super()._ingest_settings()
+        if self._ingest_target != "soar":
+            raise AutomationError("Automation Broker polling supports the SOAR ingestion target only.")
+        return settings
+
+    def save_state(self, state):
+        self.state.put_all(state)
+        return True
+
+    def save_container(self, container):
+        container["asset_id"] = int(self.get_asset_id())
+        container["label"] = self._asset_label
+        ok, _, container_id = self.manager.save_container(container)
+        return ok, "No successful container receipt.", container_id
+
+    def save_artifact(self, artifact):
+        ok, _, ids = self.manager.save_artifacts([artifact])
+        artifact_id = ids[0] if ok and isinstance(ids, list) and len(ids) == 1 else None
+        return ok and type(artifact_id) is int and artifact_id > 0, "No successful artifact receipt.", artifact_id
+
+    def _store_in_vault(self, content, identity, *, container_id, file_name):
+        vault_id = self.vault.create_attachment(container_id, content, file_name)
+        return bool(vault_id), {"vault_id": vault_id}
+
+
+def _rpc_vault(soar):
+    # The SDK's off-platform Vault fallback can return a synthetic ID.
+    # Require its platform adapter in a broker action instead.
+    adapter = getattr(sdk_vault, "PhantomVaultPlatform", None)
+    if adapter is None:
+        raise ActionFailure("The native SOAR Vault adapter is unavailable on this broker.")
+    return adapter(soar)
+
+
 def _asset_id(soar: SOARClient) -> str:
     asset_id = str(soar.get_asset_id())
     if not asset_id.isascii() or not asset_id.isdecimal() or int(asset_id) <= 0:
@@ -249,22 +317,30 @@ def _asset_id(soar: SOARClient) -> str:
 def register_polling(app: App, *, azure_factory=build_azure) -> None:
     def run(params, soar: SOARClient, asset: BaseAsset, *, es: bool) -> ActionResult:
         params_dict = params.model_dump()
-        if is_onprem_broker_install() or not soar.client.headers.get("X-CSRFToken") or not soar.client.cookies.get("sessionid"):
-            raise ActionFailure("Native SOAR session authentication is required for intake; Automation Broker is not supported.")
+        rpc = is_onprem_broker_rpc_install()
+        if not rpc and (
+            is_onprem_broker_install() or not soar.client.headers.get("X-CSRFToken") or not soar.client.cookies.get("sessionid")
+        ):
+            raise ActionFailure("Intake requires native SOAR session authentication or an RPC Automation Broker.")
+        if rpc and es:
+            raise ActionFailure("Automation Broker polling supports the SOAR ingestion target only.")
         if soar._get_es_finding_context() is not None:
             raise ActionFailure("Direct ES ingestion does not support linked SOAR containers; use SOAR-proxied ES ingestion.")
         asset_id = _asset_id(soar)
         result = _PollResult(params_dict, es=es)
-        backend = _IntakeStateBackend(app.actions_manager, asset_id)
-        intake = SDKIntake(
-            soar,
-            asset,
-            params,
-            state=AssetState(backend, "ingest", asset_id),
-            poll_lock=backend.poll_lock,
-            result=result,
-            azure_factory=azure_factory,
-        )
+        manager = app.actions_manager
+        if rpc:
+            state = AssetState(_RPCIntakeStateBackend(manager), "ingest", asset_id)
+            intake = _RPCSDKIntake(
+                soar, asset, params, state=state, poll_lock=nullcontext,
+                result=result, azure_factory=azure_factory, manager=manager, vault=_rpc_vault(soar),
+            )
+        else:
+            backend = _IntakeStateBackend(manager, asset_id)
+            intake = SDKIntake(
+                soar, asset, params, state=AssetState(backend, "ingest", asset_id),
+                poll_lock=backend.poll_lock, result=result, azure_factory=azure_factory,
+            )
         intake._run_native_poll(params_dict, require_es=es)
         return result.result
 
@@ -289,6 +365,7 @@ def register_polling(app: App, *, azure_factory=build_azure) -> None:
                 identifier=name.replace(" ", "_"),
                 type="ingest",
                 read_only=True,
+                lock=ActionLock(timeout=1),
                 parameters=params_class,
                 description=description,
             ),

@@ -17,7 +17,7 @@
 
 Run from the repository root with Python 3.13 and uv 0.13.10, as in CI.
 `requirements-dev.txt` is for the shared and legacy regression tests only.
-The SDK project uses the locked SDK 8.0.2 environment in `sdk_app/uv.lock`.
+The SDK project uses the locked SDK 8.1.1 environment in `sdk_app/uv.lock`.
 
 ```bash
 python3.13 -m venv .venv && . .venv/bin/activate

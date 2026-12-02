@@ -8,7 +8,7 @@ authors = [
     { name = "Kai Seidenschnur" },
 ]
 dependencies = [
-    "splunk-soar-sdk==8.0.2",
+    "splunk-soar-sdk==8.1.1",
     "requests>=2.32,<3",
 ]
 
