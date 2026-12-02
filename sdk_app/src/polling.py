@@ -93,7 +93,7 @@ class _IntakeStateBackend:
 
 
 class _BrokerIntakeStateBackend:
-    """Use SDK ActionsManager's asset state, never broker-local files.
+    """Read and write broker checkpoints through SDK ActionsManager.
 
     AssetState preserves other state partitions, but does not check the
     backend's native return value when saving.
